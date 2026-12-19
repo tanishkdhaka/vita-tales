@@ -69,4 +69,19 @@ test('HTML Sanitization Suite', async (t) => {
     assert.doesNotMatch(output, /background-image/i);
     assert.doesNotMatch(output, /javascript:/i);
   });
+
+  await t.test('keeps relative image paths domain-agnostic and strips blob URLs', () => {
+    const prev = process.env.NEXT_PUBLIC_SITE_URL;
+    process.env.NEXT_PUBLIC_SITE_URL = 'http://localhost:3000';
+    const input = '<img src="/blog-images/2024/test.jpg" alt="ok"><img src="blob:https://vitatales.com/123" alt="dead">';
+    const output = sanitizeArticleHtml(input);
+    if (prev === undefined) {
+      delete process.env.NEXT_PUBLIC_SITE_URL;
+    } else {
+      process.env.NEXT_PUBLIC_SITE_URL = prev;
+    }
+    assert.match(output, /src="\/blog-images\/2024\/test\.jpg"/);
+    assert.doesNotMatch(output, /localhost:3000/);
+    assert.doesNotMatch(output, /blob:/);
+  });
 });

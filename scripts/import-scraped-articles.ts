@@ -125,11 +125,30 @@ function cleanAndTransformHtml(rawHtml: string): string {
     $table.addClass('quick-view-table');
   });
 
-  // 3. Remove inline mark styling and unwrap garish colors
+  // 3. Unwrap WordPress <mark> tags and any backtick-escaped <code>&lt;mark...&gt;</code> remnants
+  $('code').each((_, el) => {
+    const $code = $(el);
+    const inner = $code.html() || '';
+    if (inner.includes('&lt;mark') || inner.includes('<mark')) {
+      const cleaned = inner
+        .replace(/&lt;\/?(?:mark|strong|b|em|i|span)\b[^&]*&gt;/gi, '')
+        .replace(/<\/?(?:mark|strong|b|em|i|span)\b[^>]*>/gi, '');
+      $code.replaceWith(cleaned);
+    }
+  });
   $('mark').each((_, el) => {
     const $mark = $(el);
-    $mark.removeAttr('style');
-    $mark.removeAttr('class');
+    $mark.replaceWith($mark.html() || $mark.text());
+  });
+  // Strip broken temporary blob: images
+  $('img[src^="blob:"]').each((_, el) => {
+    const $img = $(el);
+    const $single = $img.closest('.editorial-photo-single');
+    if ($single.length > 0) {
+      $single.remove();
+    } else {
+      $img.remove();
+    }
   });
 
   // 4. Unwrap bullet list items that only contain images into top-level images

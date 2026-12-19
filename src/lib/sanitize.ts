@@ -130,8 +130,8 @@ function resolveImageSrc(src: string, baseUrl?: string): string | undefined {
     return undefined;
   }
 
-  // Reject javascript: or other script protocols
-  if (/^javascript:/i.test(trimmed)) {
+  // Reject javascript:, vbscript:, blob: or other non-persistent protocols
+  if (/^(?:javascript|vbscript|blob):/i.test(trimmed)) {
     return undefined;
   }
 
@@ -192,11 +192,9 @@ export function sanitizeArticleHtml(
     return '';
   }
 
-  const effectiveBaseUrl =
-    options?.baseUrl ||
-    process.env.NEXT_PUBLIC_SITE_URL ||
-    process.env.NEXT_PUBLIC_APP_URL ||
-    process.env.SITE_URL;
+  // Keep relative paths (e.g. /blog-images/..., /api/uploads/...) relative so they work on any domain/protocol.
+  // Only prefix with baseUrl when explicitly provided via SanitizeOptions.
+  const effectiveBaseUrl = options?.baseUrl;
 
   return sanitizeHtml(rawHtml, {
     allowedTags: ALLOWED_TAGS,
