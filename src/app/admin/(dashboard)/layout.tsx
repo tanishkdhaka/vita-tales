@@ -1,9 +1,8 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
-import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { connection } from 'next/server';
-import { validateSession, SESSION_COOKIE_NAME } from '@/lib/auth';
+import { getAuthenticatedAdmin } from '@/lib/auth';
 import AdminShell from '@/components/admin/AdminShell';
 
 export const metadata: Metadata = {
@@ -16,15 +15,9 @@ export const metadata: Metadata = {
 
 async function AuthGate({ children }: { children: React.ReactNode }) {
   await connection();
-  const cookieStore = await cookies();
-  const sessionToken = cookieStore.get(SESSION_COOKIE_NAME)?.value;
+  const admin = await getAuthenticatedAdmin();
 
-  if (!sessionToken) {
-    redirect('/admin/login');
-  }
-
-  const userId = await validateSession(sessionToken);
-  if (!userId) {
+  if (!admin) {
     redirect('/admin/login');
   }
 

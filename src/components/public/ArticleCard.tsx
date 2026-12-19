@@ -1,12 +1,12 @@
 import Image from 'next/image';
 import Link from 'next/link';
-import type { Article } from '@/types';
+import type { ArticleSummary } from '@/types';
 import { Clock, ArrowRight } from 'lucide-react';
 import TiltCard from './TiltCard';
 import { ARCHIVAL_BLUR_DATA_URL } from '@/lib/image-shimmer';
 
 interface ArticleCardProps {
-  article: Article;
+  article: ArticleSummary;
 }
 
 function formatDate(dateStr: string | null | undefined): string {

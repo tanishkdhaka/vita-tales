@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { safeJsonLd } from '@/lib/structured-data';
 
 export interface BreadcrumbItem {
   label: string;
@@ -49,7 +50,7 @@ export default function Breadcrumbs({
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }}
       />
       <nav
         aria-label="Breadcrumb"

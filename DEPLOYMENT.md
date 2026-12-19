@@ -75,34 +75,35 @@ nano .env.production
 Configure the following:
 ```ini
 ADMIN_USERNAME=admin
-# Generate a strong password:
+# Generate a strong password (min 10 chars):
 ADMIN_PASSWORD=your_super_strong_password_here
 
-# Generate 32+ char secret: openssl rand -base64 32
-SESSION_SECRET=your_32_char_random_secret_here
+# Generate 64-char hex secret: openssl rand -hex 32
+SESSION_SECRET=your_64_char_random_hex_secret_here
 
 NEXT_PUBLIC_SITE_URL=https://yourdomain.com
-SITE_NAME="Biography Stories"
+SITE_NAME="Vita Tales"
+DB_PATH=/var/www/biography/data/biography.db
+UPLOADS_DIR=/var/www/biography/public/uploads
 NODE_ENV=production
 PORT=3000
 HOSTNAME=127.0.0.1
 ```
 
-### Step C: Install Dependencies, Migrate & Build
+### Step C: Install Dependencies, Set Admin Password & Build
 ```bash
 # 1. Install production dependencies
 npm ci
 
-# 2. Initialize database schema & create admin user
+# 2. Initialize database schema & set your production admin password
 npm run db:migrate
+npx tsx scripts/set-admin-password.ts admin "YOUR_CHOSEN_STRONG_PASSWORD"
 
-# 3. (Optional) Seed realistic sample biographies
-npm run db:seed
-
-# 4. Compile optimized standalone production build
+# 3. Compile optimized standalone production build
+set -a && source .env.production && set +a
 npm run build
 
-# 5. Copy static assets and uploads to standalone output
+# 4. Copy static assets and blog images to standalone output
 cp -r public .next/standalone/
 cp -r .next/static .next/standalone/.next/
 ```
@@ -110,10 +111,9 @@ cp -r .next/static .next/standalone/.next/
 ### Step D: Set Directory Permissions
 Ensure the web server user (`www-data`) owns the persistent directories:
 ```bash
-sudo chown -R www-data:www-data /var/www/biography/data
-sudo chown -R www-data:www-data /var/www/biography/public/uploads
-sudo chmod 775 /var/www/biography/data
-sudo chmod 775 /var/www/biography/public/uploads
+mkdir -p /var/www/biography/data /var/www/biography/public/uploads
+sudo chown -R www-data:www-data /var/www/biography/data /var/www/biography/public/uploads /var/www/biography/.next
+sudo chmod -R 775 /var/www/biography/data /var/www/biography/public/uploads
 ```
 
 ---
@@ -194,12 +194,14 @@ When pulling new code or updates:
 
 ```bash
 cd /var/www/biography
-git pull origin master
+git pull origin main
 npm ci
 npm run db:migrate
+set -a && source .env.production && set +a
 npm run build
 cp -r public .next/standalone/
 cp -r .next/static .next/standalone/.next/
+sudo chown -R www-data:www-data /var/www/biography/.next
 sudo systemctl restart biography
 ```
 

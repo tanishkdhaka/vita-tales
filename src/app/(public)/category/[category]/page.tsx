@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { cacheLife, cacheTag } from 'next/cache';
-import { getArticlesByCategory, getAllCategories } from '@/lib/db/queries';
+import { getArticleSummariesByCategory, getAllCategories } from '@/lib/db/queries';
 import ArticleCard from '@/components/public/ArticleCard';
 import Breadcrumbs from '@/components/public/Breadcrumbs';
 
@@ -47,7 +47,7 @@ export default async function CategoryPage({ params }: PageProps) {
   const matchedCategory =
     allCategories.find((c) => c.toLowerCase() === decoded.toLowerCase()) || decoded;
 
-  const articles = await getArticlesByCategory(matchedCategory);
+  const articles = await getArticleSummariesByCategory(matchedCategory);
 
   const formattedName =
     matchedCategory.charAt(0).toUpperCase() + matchedCategory.slice(1);

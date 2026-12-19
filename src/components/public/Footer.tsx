@@ -59,6 +59,30 @@ export default async function Footer() {
                 </Link>
               </li>
               <li>
+                <Link
+                  href="/contact"
+                  className="transition-colors hover:text-brass-700 dark:hover:text-brass-300 hover:underline"
+                >
+                  Contact &amp; Corrections
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href="/privacy"
+                  className="transition-colors hover:text-brass-700 dark:hover:text-brass-300 hover:underline"
+                >
+                  Privacy Policy
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href="/terms"
+                  className="transition-colors hover:text-brass-700 dark:hover:text-brass-300 hover:underline"
+                >
+                  Terms of Use
+                </Link>
+              </li>
+              <li>
                 <a
                   href="#main-content"
                   className="transition-colors hover:text-brass-700 dark:hover:text-brass-300 hover:underline"

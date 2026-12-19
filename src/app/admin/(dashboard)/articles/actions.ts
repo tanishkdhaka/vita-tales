@@ -3,7 +3,11 @@
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { updateTag, revalidatePath } from 'next/cache';
-import { validateSession, deleteSession, SESSION_COOKIE_NAME, SESSION_COOKIE_OPTIONS } from '@/lib/auth';
+import {
+  getAuthenticatedAdmin,
+  deleteSession,
+  SESSION_COOKIE_NAME,
+} from '@/lib/auth';
 import {
   createArticle,
   updateArticle,
@@ -22,22 +26,30 @@ export interface ActionResult<T = unknown> {
 }
 
 /**
- * Validates admin session from request cookies.
+ * Validates admin session from signed request cookies.
  * Throws an Error if unauthorized.
  */
 async function requireAuth(): Promise<string> {
-  const cookieStore = await cookies();
-  const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
-  if (!token) {
-    throw new Error('Unauthorized: Session not found');
-  }
-
-  const userId = await validateSession(token);
-  if (!userId) {
+  const admin = await getAuthenticatedAdmin();
+  if (!admin) {
     throw new Error('Unauthorized: Session invalid or expired');
   }
+  return admin.userId;
+}
 
-  return userId;
+/**
+ * Validates that URLs stored in heroImage or canonicalUrl use safe HTTP(S) or local path schemes.
+ */
+function isSafeUrlOrPath(value: string): boolean {
+  const trimmed = value.trim();
+  if (!trimmed) return false;
+  if (trimmed.startsWith('/') && !trimmed.startsWith('//')) return true;
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -103,6 +115,12 @@ export async function createArticleAction(
     }
     if (!heroImage) {
       return { error: 'Hero image URL is required.' };
+    }
+    if (!isSafeUrlOrPath(heroImage)) {
+      return { error: 'Hero image must be a valid local path or http(s) URL.' };
+    }
+    if (canonicalUrl && !isSafeUrlOrPath(canonicalUrl)) {
+      return { error: 'Canonical URL must be a valid http(s) URL.' };
     }
     if (!heroImageAlt) {
       return { error: 'Hero image alt text is required for accessibility.' };
@@ -225,6 +243,12 @@ export async function updateArticleAction(
     }
     if (!heroImage) {
       return { error: 'Hero image URL is required.' };
+    }
+    if (!isSafeUrlOrPath(heroImage)) {
+      return { error: 'Hero image must be a valid local path or http(s) URL.' };
+    }
+    if (canonicalUrl && !isSafeUrlOrPath(canonicalUrl)) {
+      return { error: 'Canonical URL must be a valid http(s) URL.' };
     }
     if (!heroImageAlt) {
       return { error: 'Hero image alt text is required for accessibility.' };
@@ -436,7 +460,7 @@ export async function logoutAction(): Promise<void> {
     if (token) {
       await deleteSession(token);
     }
-    cookieStore.delete(SESSION_COOKIE_OPTIONS.name);
+    cookieStore.delete(SESSION_COOKIE_NAME);
   } catch (err) {
     console.error('Logout error:', err);
   }

@@ -1,11 +1,11 @@
 import type { Metadata } from 'next';
 import { cacheLife, cacheTag } from 'next/cache';
 import {
-  getPublishedArticles,
-  getFeaturedArticles,
+  getPublishedArticleSummaries,
+  getFeaturedArticleSummaries,
   getAllCategories,
 } from '@/lib/db/queries';
-import { generateWebsiteJsonLd } from '@/lib/structured-data';
+import { generateWebsiteJsonLd, safeJsonLd } from '@/lib/structured-data';
 import FeaturedArticle from '@/components/public/FeaturedArticle';
 import NewsletterForm from '@/components/public/NewsletterForm';
 import HomeHero from '@/components/public/HomeHero';
@@ -33,13 +33,12 @@ export default async function HomePage() {
   cacheLife('hours');
 
   const [featuredArticles, allPublished, categories] = await Promise.all([
-    getFeaturedArticles(1),
-    getPublishedArticles(100),
+    getFeaturedArticleSummaries(1),
+    getPublishedArticleSummaries(),
     getAllCategories(),
   ]);
 
   const featured = featuredArticles[0] || (allPublished.length > 0 ? allPublished[0] : null);
-
   const websiteJsonLd = generateWebsiteJsonLd();
 
   return (
@@ -47,7 +46,7 @@ export default async function HomePage() {
       {/* Schema.org WebSite JSON-LD */}
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(websiteJsonLd) }}
       />
 
       <div className="py-6 sm:py-10 lg:py-14">
@@ -119,7 +118,7 @@ export default async function HomePage() {
             </div>
           </section>
 
-          {/* ─── SECTION 6: The Reading Circle Dispatch (Authentic, respectful) ─── */}
+          {/* ─── SECTION 6: The Reading Circle Dispatch (GDPR-compliant) ─── */}
           <section
             className="relative rounded-2xl sm:rounded-3xl border border-border overflow-hidden shadow-sm"
             aria-label="Reading Circle Newsletter"

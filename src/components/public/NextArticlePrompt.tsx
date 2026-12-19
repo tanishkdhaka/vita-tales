@@ -1,12 +1,12 @@
 import Link from 'next/link';
 import Image from 'next/image';
-import type { Article } from '@/types';
+import type { ArticleSummary } from '@/types';
 import { ArrowRight, BookOpen, Clock, Sparkles } from 'lucide-react';
 import { ARCHIVAL_BLUR_DATA_URL } from '@/lib/image-shimmer';
 
 interface NextArticlePromptProps {
   currentCategory?: string | null;
-  nextArticle: Article;
+  nextArticle: ArticleSummary;
 }
 
 export default function NextArticlePrompt({

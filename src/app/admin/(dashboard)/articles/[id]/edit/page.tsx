@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation';
 import { connection } from 'next/server';
+import { getAuthenticatedAdmin } from '@/lib/auth';
 import { getArticleById } from '@/lib/db/queries';
 import ArticleForm from '@/components/admin/ArticleForm';
 
@@ -10,6 +11,10 @@ interface EditArticlePageProps {
 }
 
 export async function generateMetadata({ params }: EditArticlePageProps) {
+  const admin = await getAuthenticatedAdmin();
+  if (!admin) {
+    return { title: 'Sign In | Admin Dashboard' };
+  }
   const { id } = await params;
   const article = await getArticleById(id);
 

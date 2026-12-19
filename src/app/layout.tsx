@@ -33,6 +33,11 @@ export const metadata: Metadata = {
     locale: "en_US",
     siteName: siteName,
   },
+  alternates: {
+    types: {
+      "application/rss+xml": "/rss.xml",
+    },
+  },
   robots: {
     index: true,
     follow: true,

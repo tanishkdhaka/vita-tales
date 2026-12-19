@@ -18,11 +18,11 @@ import {
   Globe,
   Sparkles,
 } from 'lucide-react';
-import type { Article } from '@/types';
+import type { ArticleSummary } from '@/types';
 
 interface DomainExplorerProps {
   categories: string[];
-  articles: Article[];
+  articles: ArticleSummary[];
 }
 
 interface DomainConfig {

@@ -1,6 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { hashPassword, verifyPassword, createSession, validateSession, deleteSession } from '../src/lib/auth';
+import {
+  hashPassword,
+  verifyPassword,
+  createSession,
+  validateSession,
+  deleteSession,
+  signSessionToken,
+  verifySessionSignature,
+} from '../src/lib/auth';
 import { db } from '../src/lib/db';
 import { adminUsers, sessions } from '../src/lib/db/schema';
 import { v4 as uuidv4 } from 'uuid';
@@ -37,6 +45,13 @@ test('Authentication & Session Suite', async (t) => {
 
     const validUserId = await validateSession(sessionToken);
     assert.equal(validUserId, testUserId);
+
+    const signed = signSessionToken(sessionToken);
+    assert.equal(verifySessionSignature(signed), sessionToken);
+    assert.equal(await validateSession(signed), testUserId);
+    assert.equal(verifySessionSignature(`${sessionToken}.tampered`), null);
+    assert.equal(await validateSession(`${sessionToken}.tampered`), null);
+    assert.equal(verifySessionSignature('unsigned-token'), null);
   });
 
   await t.test('returns null for nonexistent session token', async () => {

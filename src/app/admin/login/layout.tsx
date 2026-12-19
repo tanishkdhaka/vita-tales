@@ -14,7 +14,7 @@ export default function AdminLoginLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const siteName = process.env.SITE_NAME || 'Biography Stories';
+  const siteName = process.env.SITE_NAME || 'Vita Tales';
 
   return (
     <div className="min-h-screen bg-surface-alt flex flex-col justify-center py-12 sm:px-6 lg:px-8">

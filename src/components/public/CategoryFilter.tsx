@@ -2,47 +2,60 @@
 
 import { useState } from 'react';
 import { motion, AnimatePresence, type Variants } from 'framer-motion';
-import type { Article } from '@/types';
+import type { ArticleSummary } from '@/types';
 import ArticleCard from './ArticleCard';
-import { BookOpen } from 'lucide-react';
+import { BookOpen, ChevronDown } from 'lucide-react';
 
 interface CategoryFilterProps {
-  articles: Article[];
+  articles: ArticleSummary[];
   categories: string[];
 }
+
+const INITIAL_VISIBLE_COUNT = 12;
+const PAGE_INCREMENT = 12;
 
 const containerVariants: Variants = {
   hidden: {},
   visible: {
     transition: {
-      staggerChildren: 0.08,
+      staggerChildren: 0.05,
     },
   },
 };
 
 const cardVariants: Variants = {
-  hidden: { opacity: 0, y: 20, scale: 0.97 },
+  hidden: { opacity: 0, y: 16, scale: 0.98 },
   visible: {
     opacity: 1,
     y: 0,
     scale: 1,
-    transition: { duration: 0.45, ease: [0.22, 1, 0.36, 1] as [number, number, number, number] },
+    transition: { duration: 0.4, ease: [0.22, 1, 0.36, 1] as [number, number, number, number] },
   },
   exit: {
     opacity: 0,
-    scale: 0.95,
-    transition: { duration: 0.25 },
+    scale: 0.96,
+    transition: { duration: 0.2 },
   },
 };
 
 export default function CategoryFilter({ articles, categories }: CategoryFilterProps) {
   const [active, setActive] = useState<string>('All');
+  const [visibleCount, setVisibleCount] = useState<number>(INITIAL_VISIBLE_COUNT);
 
   const allTabs = ['All', ...categories];
 
-  const filtered = active === 'All'
-    ? articles
-    : articles.filter((a) => (a.category || '').toLowerCase() === active.toLowerCase());
+  const filtered =
+    active === 'All'
+      ? articles
+      : articles.filter((a) => (a.category || '').toLowerCase() === active.toLowerCase());
+
+  const displayed = filtered.slice(0, visibleCount);
+  const hasMore = visibleCount < filtered.length;
+
+  const handleSelectTab = (tab: string) => {
+    setActive(tab);
+    setVisibleCount(INITIAL_VISIBLE_COUNT);
+  };
 
   return (
     <div className="space-y-6">
@@ -51,7 +64,8 @@ export default function CategoryFilter({ articles, categories }: CategoryFilterP
         {allTabs.map((tab) => (
           <button
             key={tab}
-            onClick={() => setActive(tab)}
+            type="button"
+            onClick={() => handleSelectTab(tab)}
             className={`relative shrink-0 rounded-full px-4 py-1.5 text-xs font-bold uppercase tracking-wider transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-brass-500 ${
               active === tab
                 ? 'text-white dark:text-stone-950 font-extrabold'
@@ -74,26 +88,44 @@ export default function CategoryFilter({ articles, categories }: CategoryFilterP
       </div>
 
       {/* Article Grid with AnimatePresence */}
-      {filtered.length > 0 ? (
-        <motion.div
-          variants={containerVariants}
-          initial="hidden"
-          animate="visible"
-          className="grid grid-cols-1 gap-6 sm:gap-8 md:grid-cols-2 lg:grid-cols-3"
-        >
-          <AnimatePresence mode="popLayout">
-            {filtered.map((article) => (
-              <motion.div
-                key={article.id}
-                variants={cardVariants}
-                layout
-                exit="exit"
+      {displayed.length > 0 ? (
+        <>
+          <motion.div
+            variants={containerVariants}
+            initial="hidden"
+            animate="visible"
+            className="grid grid-cols-1 gap-6 sm:gap-8 md:grid-cols-2 lg:grid-cols-3"
+          >
+            <AnimatePresence mode="popLayout">
+              {displayed.map((article) => (
+                <motion.div
+                  key={article.id}
+                  variants={cardVariants}
+                  layout
+                  exit="exit"
+                >
+                  <ArticleCard article={article} />
+                </motion.div>
+              ))}
+            </AnimatePresence>
+          </motion.div>
+
+          {hasMore && (
+            <div className="pt-6 flex flex-col items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setVisibleCount((prev) => prev + PAGE_INCREMENT)}
+                className="inline-flex items-center gap-2 rounded-xl border border-border bg-surface px-6 py-3 text-sm font-semibold text-text-primary hover:border-brass-500/50 hover:bg-surface-alt shadow-xs transition-all cursor-pointer"
               >
-                <ArticleCard article={article} />
-              </motion.div>
-            ))}
-          </AnimatePresence>
-        </motion.div>
+                <span>Load More Biographies</span>
+                <ChevronDown className="h-4 w-4 text-brass-600 dark:text-brass-400" />
+              </button>
+              <span className="text-xs text-text-muted">
+                Showing {displayed.length} of {filtered.length} published biographies
+              </span>
+            </div>
+          )}
+        </>
       ) : (
         <div className="rounded-2xl border border-dashed border-border p-14 text-center bg-surface-alt/40">
           <BookOpen className="mx-auto h-8 w-8 text-brass-600 dark:text-brass-400 mb-3" />

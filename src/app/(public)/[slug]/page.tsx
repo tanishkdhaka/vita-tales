@@ -1,11 +1,13 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { cacheLife, cacheTag } from 'next/cache';
 import {
   getPublishedArticleBySlug,
   getPublishedArticleSlugs,
-  getRelatedArticles,
+  getRelatedArticleSummaries,
 } from '@/lib/db/queries';
+import { generateArticleJsonLd, safeJsonLd } from '@/lib/structured-data';
 import type { TOCItem } from '@/types';
 import ArticleHero from '@/components/public/ArticleHero';
 import ArticleBody from '@/components/public/ArticleBody';
@@ -14,7 +16,6 @@ import ReadingProgress from '@/components/public/ReadingProgress';
 import RelatedArticles from '@/components/public/RelatedArticles';
 import ReaderControls from '@/components/public/ReaderControls';
 import QuoteClipper from '@/components/public/QuoteClipper';
-import ImpactMatrix from '@/components/public/ImpactMatrix';
 import LifelineTimeline from '@/components/public/LifelineTimeline';
 import NextArticlePrompt from '@/components/public/NextArticlePrompt';
 
@@ -124,51 +125,24 @@ export default async function ArticlePage({ params }: PageProps) {
   }
 
   // Fetch related stories in the same category (or fallback to latest published)
-  let relatedArticles = await getRelatedArticles(
+  let relatedArticles = await getRelatedArticleSummaries(
     article.id,
     article.category,
     4
   );
   if (relatedArticles.length === 0) {
-    relatedArticles = await getRelatedArticles(article.id, undefined, 4);
+    relatedArticles = await getRelatedArticleSummaries(article.id, undefined, 4);
   }
   const nextArticle = relatedArticles.length > 0 ? relatedArticles[0] : null;
 
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000';
-  const siteName = process.env.SITE_NAME || 'Vita Tales';
-
-  // Article / BlogPosting Schema JSON-LD
-  const jsonLd = {
-    '@context': 'https://schema.org',
-    '@type': 'BlogPosting',
-    mainEntityOfPage: {
-      '@type': 'WebPage',
-      '@id': `${siteUrl}/${article.slug}`,
-    },
-    headline: article.title,
-    description: article.excerpt,
-    image: article.heroImage ? [article.heroImage] : undefined,
-    datePublished: article.publishedAt || article.createdAt,
-    dateModified: article.updatedAt || article.createdAt,
-    author: {
-      '@type': 'Person',
-      name: article.author || 'Vita Tales',
-    },
-    publisher: {
-      '@type': 'Organization',
-      name: siteName,
-      url: siteUrl,
-    },
-    ...(article.category ? { articleSection: article.category } : {}),
-    ...(article.readingTime ? { timeRequired: `PT${article.readingTime}M` } : {}),
-  };
+  const jsonLd = generateArticleJsonLd(article);
 
   return (
     <>
       {/* Schema.org Article JSON-LD */}
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }}
       />
 
       {/* Decorative reading progress bar at top of window */}
@@ -207,13 +181,6 @@ export default async function ArticlePage({ params }: PageProps) {
               </div>
             )}
 
-            {/* Character & Impact Assessment Matrix */}
-            <ImpactMatrix
-              title={article.title}
-              category={article.category}
-              author={article.author}
-            />
-
             {/* Rendered sanitized HTML body */}
             <div id="article-content-body">
               <ArticleBody
@@ -221,8 +188,8 @@ export default async function ArticlePage({ params }: PageProps) {
               />
             </div>
 
-            {/* Interactive Lifeline Chronology */}
-            <LifelineTimeline title={article.title} slug={article.slug} />
+            {/* Factual Chapter Arc derived strictly from article headings */}
+            <LifelineTimeline title={article.title} slug={article.slug} toc={toc} />
 
             {/* Tags section */}
             {parsedTags.length > 0 && (
@@ -231,12 +198,13 @@ export default async function ArticlePage({ params }: PageProps) {
                   Topics:
                 </span>
                 {parsedTags.map((tag) => (
-                  <span
+                  <Link
                     key={tag}
-                    className="inline-flex items-center rounded-lg bg-surface-alt px-3 py-1 text-xs font-medium text-text-secondary border border-border"
+                    href={`/tag/${encodeURIComponent(tag.toLowerCase())}`}
+                    className="inline-flex items-center rounded-lg bg-surface-alt px-3 py-1 text-xs font-medium text-text-secondary border border-border hover:border-brass-500/40 hover:text-brass-700 dark:hover:text-brass-300 transition-colors"
                   >
                     #{tag}
-                  </span>
+                  </Link>
                 ))}
               </div>
             )}

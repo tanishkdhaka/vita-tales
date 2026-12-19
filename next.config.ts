@@ -7,8 +7,6 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ["better-sqlite3"],
   images: {
     contentDispositionType: "inline",
-    dangerouslyAllowSVG: true,
-    contentSecurityPolicy: "default-src 'self'; script-src 'none'; sandbox;",
     formats: ["image/avif", "image/webp"],
     qualities: [50, 75, 90],
     minimumCacheTTL: 86400, // 24 hours
@@ -19,12 +17,15 @@ const nextConfig: NextConfig = {
       },
       {
         protocol: "https",
-        hostname: "**",
+        hostname: "vitatales.com",
       },
     ],
     localPatterns: [
       {
         pathname: "/uploads/**",
+      },
+      {
+        pathname: "/api/uploads/**",
       },
       {
         pathname: "/blog-images/**",

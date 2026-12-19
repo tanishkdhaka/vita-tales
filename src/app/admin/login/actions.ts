@@ -8,7 +8,8 @@ import { adminUsers } from '@/lib/db/schema';
 import {
   verifyPassword,
   createSession,
-  SESSION_COOKIE_OPTIONS,
+  signSessionToken,
+  getSessionCookieOptions,
 } from '@/lib/auth';
 
 export type LoginState = {
@@ -16,17 +17,29 @@ export type LoginState = {
   success?: boolean;
 };
 
-// In-memory rate limiting tracker: 5 failed attempts within 15 minutes window
+// In-memory rate limiting tracker with periodic cleanup to bound memory growth
 interface RateLimitRecord {
   count: number;
   lockedUntil: number;
+  lastAttempt: number;
 }
 
 const rateLimitMap = new Map<string, RateLimitRecord>();
-const MAX_FAILED_ATTEMPTS = 5;
+const MAX_FAILED_ATTEMPTS_PER_KEY = 5;
+const MAX_FAILED_ATTEMPTS_PER_ACCOUNT = 10;
 const LOCKOUT_DURATION_MS = 15 * 60 * 1000; // 15 minutes
+const MAX_MAP_SIZE = 2000;
 
-function checkRateLimit(key: string): { allowed: boolean; waitMinutes?: number } {
+function pruneRateLimitMap(now: number): void {
+  if (rateLimitMap.size < MAX_MAP_SIZE) return;
+  for (const [k, rec] of rateLimitMap.entries()) {
+    if (rec.lockedUntil <= now && now - rec.lastAttempt > LOCKOUT_DURATION_MS) {
+      rateLimitMap.delete(k);
+    }
+  }
+}
+
+function checkRateLimit(key: string, maxAttempts: number): { allowed: boolean; waitMinutes?: number } {
   const now = Date.now();
   const record = rateLimitMap.get(key);
 
@@ -39,7 +52,7 @@ function checkRateLimit(key: string): { allowed: boolean; waitMinutes?: number }
     return { allowed: false, waitMinutes };
   }
 
-  if (record.lockedUntil <= now && record.count >= MAX_FAILED_ATTEMPTS) {
+  if (record.lockedUntil <= now && record.count >= maxAttempts) {
     rateLimitMap.delete(key);
     return { allowed: true };
   }
@@ -47,12 +60,14 @@ function checkRateLimit(key: string): { allowed: boolean; waitMinutes?: number }
   return { allowed: true };
 }
 
-function recordFailedAttempt(key: string): void {
+function recordFailedAttempt(key: string, maxAttempts: number): void {
   const now = Date.now();
-  const record = rateLimitMap.get(key) || { count: 0, lockedUntil: 0 };
+  pruneRateLimitMap(now);
+  const record = rateLimitMap.get(key) || { count: 0, lockedUntil: 0, lastAttempt: now };
   record.count += 1;
+  record.lastAttempt = now;
 
-  if (record.count >= MAX_FAILED_ATTEMPTS) {
+  if (record.count >= maxAttempts) {
     record.lockedUntil = now + LOCKOUT_DURATION_MS;
   }
 
@@ -86,18 +101,20 @@ export async function loginAction(
     return { error: 'Please enter both username and password.' };
   }
 
-  // Derive client identifier for rate-limiting (IP or username fallback)
+  // Derive both per-(IP+username) and per-account keys so X-Forwarded-For spoofing cannot bypass account lockouts
   const headersList = await headers();
-  const clientIp =
-    headersList.get('x-forwarded-for')?.split(',')[0]?.trim() ||
-    headersList.get('x-real-ip') ||
-    'local';
-  const rateLimitKey = `${clientIp}:${username.toLowerCase()}`;
+  const realIp = headersList.get('x-real-ip')?.trim();
+  const forwardedIp = headersList.get('x-forwarded-for')?.split(',')[0]?.trim();
+  const clientIp = realIp || forwardedIp || 'local';
+  const ipUserKey = `ip:${clientIp}:${username.toLowerCase()}`;
+  const accountKey = `acct:${username.toLowerCase()}`;
 
-  const rateCheck = checkRateLimit(rateLimitKey);
-  if (!rateCheck.allowed) {
+  const ipCheck = checkRateLimit(ipUserKey, MAX_FAILED_ATTEMPTS_PER_KEY);
+  const acctCheck = checkRateLimit(accountKey, MAX_FAILED_ATTEMPTS_PER_ACCOUNT);
+  if (!ipCheck.allowed || !acctCheck.allowed) {
+    const waitMinutes = Math.max(ipCheck.waitMinutes || 0, acctCheck.waitMinutes || 0, 1);
     return {
-      error: `Too many failed login attempts. Please try again in ${rateCheck.waitMinutes} minute(s).`,
+      error: `Too many failed login attempts. Please try again in ${waitMinutes} minute(s).`,
     };
   }
 
@@ -109,32 +126,41 @@ export async function loginAction(
     .limit(1);
 
   if (!user) {
-    recordFailedAttempt(rateLimitKey);
+    recordFailedAttempt(ipUserKey, MAX_FAILED_ATTEMPTS_PER_KEY);
+    recordFailedAttempt(accountKey, MAX_FAILED_ATTEMPTS_PER_ACCOUNT);
     return { error: 'Invalid username or password.' };
   }
 
   // Verify bcrypt password hash
   const isMatch = await verifyPassword(password, user.passwordHash);
   if (!isMatch) {
-    recordFailedAttempt(rateLimitKey);
+    recordFailedAttempt(ipUserKey, MAX_FAILED_ATTEMPTS_PER_KEY);
+    recordFailedAttempt(accountKey, MAX_FAILED_ATTEMPTS_PER_ACCOUNT);
     return { error: 'Invalid username or password.' };
   }
 
-  // Successful authentication - reset rate limit
-  clearRateLimit(rateLimitKey);
+  // Successful authentication - reset rate limits
+  clearRateLimit(ipUserKey);
+  clearRateLimit(accountKey);
 
-  // Create session and set HTTP-only cookie
-  const token = await createSession(user.id);
+  // Create session and set signed HTTP-only cookie
+  const rawToken = await createSession(user.id);
+  const signedCookie = signSessionToken(rawToken);
+  const isHttps =
+    headersList.get('x-forwarded-proto') === 'https' ||
+    (process.env.NEXT_PUBLIC_SITE_URL || '').startsWith('https://');
+  const cookieOptions = getSessionCookieOptions(isHttps);
+
   const cookieStore = await cookies();
-  cookieStore.set(SESSION_COOKIE_OPTIONS.name, token, SESSION_COOKIE_OPTIONS);
+  cookieStore.set(cookieOptions.name, signedCookie, cookieOptions);
 
-  // Target redirect destination
-  const safeRedirect =
+  // Safe local admin redirect (block protocol-relative, external URLs, or backslashes)
+  const isSafeAdminRedirect =
     redirectParam &&
     redirectParam.startsWith('/admin') &&
-    !redirectParam.startsWith('/admin/login')
-      ? redirectParam
-      : '/admin/articles';
+    !redirectParam.startsWith('/admin/login') &&
+    !redirectParam.includes('\\') &&
+    !redirectParam.startsWith('//');
 
-  redirect(safeRedirect);
+  redirect(isSafeAdminRedirect ? redirectParam : '/admin/articles');
 }

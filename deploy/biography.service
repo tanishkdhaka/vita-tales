@@ -1,5 +1,5 @@
 [Unit]
-Description=Next.js Biography & Success Stories Publishing Platform
+Description=Vita Tales — Next.js Biographical Publishing Platform
 After=network.target
 
 [Service]
@@ -13,6 +13,8 @@ ExecStart=/usr/bin/node .next/standalone/server.js
 Environment=NODE_ENV=production
 Environment=PORT=3000
 Environment=HOSTNAME=127.0.0.1
+Environment=DB_PATH=/var/www/biography/data/biography.db
+Environment=UPLOADS_DIR=/var/www/biography/public/uploads
 EnvironmentFile=-/var/www/biography/.env.production
 
 # Restart Policy
@@ -24,7 +26,7 @@ NoNewPrivileges=true
 ProtectSystem=full
 ProtectHome=true
 PrivateTmp=true
-ReadWritePaths=/var/www/biography/data /var/www/biography/public/uploads
+ReadWritePaths=/var/www/biography/data /var/www/biography/public/uploads /var/www/biography/.next
 
 # Resource Limits
 LimitNOFILE=65536

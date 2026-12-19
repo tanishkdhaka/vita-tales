@@ -1,8 +1,7 @@
 import { Suspense } from 'react';
-import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { connection } from 'next/server';
-import { validateSession, SESSION_COOKIE_NAME } from '@/lib/auth';
+import { getAuthenticatedAdmin } from '@/lib/auth';
 import LoginForm from './LoginForm';
 
 interface LoginPageProps {
@@ -13,13 +12,9 @@ interface LoginPageProps {
 
 async function LoginContent({ searchParams }: LoginPageProps) {
   await connection();
-  const cookieStore = await cookies();
-  const sessionToken = cookieStore.get(SESSION_COOKIE_NAME)?.value;
-  if (sessionToken) {
-    const userId = await validateSession(sessionToken);
-    if (userId) {
-      redirect('/admin/articles');
-    }
+  const admin = await getAuthenticatedAdmin();
+  if (admin) {
+    redirect('/admin/articles');
   }
 
   const resolvedSearchParams = await searchParams;

@@ -5,9 +5,13 @@ import type {
   NewAdminUser,
   Session,
   NewSession,
+  Subscriber,
+  NewSubscriber,
 } from '@/lib/db/schema';
 
-export type { Article, NewArticle, AdminUser, NewAdminUser, Session, NewSession };
+export type { Article, NewArticle, AdminUser, NewAdminUser, Session, NewSession, Subscriber, NewSubscriber };
+
+export type ArticleSummary = Omit<Article, 'htmlContent' | 'sanitizedContent' | 'tocJson'>;
 
 export type ArticleStatus = 'draft' | 'published';
 

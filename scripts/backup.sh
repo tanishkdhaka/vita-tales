@@ -26,6 +26,7 @@ fi
 
 # 2. Package database snapshot and uploaded media into compressed tarball
 echo "Archiving database snapshot and uploaded media..."
+mkdir -p "$UPLOADS_DIR"
 tar -czf "$BACKUP_DIR/$ARCHIVE_NAME" \
     -C "/tmp" "$(basename "$TEMP_DB_BACKUP")" \
     -C "$APP_DIR/public" "uploads"

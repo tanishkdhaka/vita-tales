@@ -6,6 +6,31 @@ import type { Article, NewArticle } from './schema';
 
 export type { Article } from './schema';
 
+export type ArticleSummary = Omit<Article, 'htmlContent' | 'sanitizedContent' | 'tocJson'>;
+
+const SUMMARY_COLUMNS = {
+  id: articles.id,
+  title: articles.title,
+  slug: articles.slug,
+  heroImage: articles.heroImage,
+  heroImageAlt: articles.heroImageAlt,
+  heroSubtitle: articles.heroSubtitle,
+  excerpt: articles.excerpt,
+  seoTitle: articles.seoTitle,
+  seoDescription: articles.seoDescription,
+  canonicalUrl: articles.canonicalUrl,
+  author: articles.author,
+  category: articles.category,
+  tags: articles.tags,
+  readingTime: articles.readingTime,
+  featured: articles.featured,
+  status: articles.status,
+  publishedAt: articles.publishedAt,
+  updatedAt: articles.updatedAt,
+  createdAt: articles.createdAt,
+  imagePosition: articles.imagePosition,
+};
+
 export type CreateArticleInput = {
   id?: string;
   title: string;
@@ -64,6 +89,94 @@ export function getPublishedArticles(
   }
 
   return query.all();
+}
+
+/**
+ * Lightweight projection returning only card/listing metadata (excludes heavy HTML bodies and TOC JSON).
+ */
+export function getPublishedArticleSummaries(
+  limit?: number,
+  offset?: number
+): ArticleSummary[] {
+  let query = db
+    .select(SUMMARY_COLUMNS)
+    .from(articles)
+    .where(eq(articles.status, 'published'))
+    .orderBy(desc(articles.publishedAt), desc(articles.createdAt))
+    .$dynamic();
+
+  if (typeof limit === 'number') {
+    query = query.limit(limit);
+  }
+  if (typeof offset === 'number') {
+    query = query.offset(offset);
+  }
+
+  return query.all();
+}
+
+/**
+ * Lightweight featured article summaries for homepage cover showcase.
+ */
+export function getFeaturedArticleSummaries(limit: number = 6): ArticleSummary[] {
+  return db
+    .select(SUMMARY_COLUMNS)
+    .from(articles)
+    .where(and(eq(articles.status, 'published'), eq(articles.featured, 1)))
+    .orderBy(desc(articles.publishedAt), desc(articles.createdAt))
+    .limit(limit)
+    .all();
+}
+
+/**
+ * Lightweight category listing summaries.
+ */
+export function getArticleSummariesByCategory(
+  category: string,
+  limit?: number,
+  offset?: number
+): ArticleSummary[] {
+  let query = db
+    .select(SUMMARY_COLUMNS)
+    .from(articles)
+    .where(and(eq(articles.status, 'published'), eq(articles.category, category)))
+    .orderBy(desc(articles.publishedAt), desc(articles.createdAt))
+    .$dynamic();
+
+  if (typeof limit === 'number') {
+    query = query.limit(limit);
+  }
+  if (typeof offset === 'number') {
+    query = query.offset(offset);
+  }
+
+  return query.all();
+}
+
+/**
+ * Lightweight related article summaries excluding current article.
+ */
+export function getRelatedArticleSummaries(
+  articleId: string,
+  category?: string | null,
+  limit: number = 4
+): ArticleSummary[] {
+  const conditions = [
+    eq(articles.status, 'published'),
+    ne(articles.id, articleId),
+  ];
+
+  if (category) {
+    conditions.push(eq(articles.category, category));
+  }
+
+  return db
+    .select(SUMMARY_COLUMNS)
+    .from(articles)
+    .where(and(...conditions))
+    .orderBy(desc(articles.publishedAt), desc(articles.createdAt))
+    .limit(limit)
+    .all();
 }
 
 /**
@@ -342,6 +455,37 @@ export function getArticlesByTag(
 
   let query = db
     .select()
+    .from(articles)
+    .where(and(eq(articles.status, 'published'), tagCondition))
+    .orderBy(desc(articles.publishedAt), desc(articles.createdAt))
+    .$dynamic();
+
+  if (typeof limit === 'number') {
+    query = query.limit(limit);
+  }
+  if (typeof offset === 'number') {
+    query = query.offset(offset);
+  }
+
+  return query.all();
+}
+
+export function getArticleSummariesByTag(
+  tag: string,
+  limit?: number,
+  offset?: number
+): ArticleSummary[] {
+  const normalizedTag = tag.trim().toLowerCase();
+
+  const tagCondition = sql`(
+    (${articles.tags} IS NOT NULL AND json_valid(${articles.tags}) = 1 AND EXISTS (
+      SELECT 1 FROM json_each(${articles.tags}) WHERE LOWER(value) = ${normalizedTag}
+    ))
+    OR LOWER(${articles.tags}) LIKE ${`%"${normalizedTag}"%`}
+  )`;
+
+  let query = db
+    .select(SUMMARY_COLUMNS)
     .from(articles)
     .where(and(eq(articles.status, 'published'), tagCondition))
     .orderBy(desc(articles.publishedAt), desc(articles.createdAt))

@@ -1,8 +1,8 @@
-import type { Article } from '@/types';
+import type { ArticleSummary } from '@/types';
 import ArticleCard from './ArticleCard';
 
 interface RelatedArticlesProps {
-  articles: Article[];
+  articles: ArticleSummary[];
 }
 
 export default function RelatedArticles({ articles }: RelatedArticlesProps) {

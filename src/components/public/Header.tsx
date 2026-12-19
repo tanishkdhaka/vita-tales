@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { Suspense } from 'react';
 import { cacheLife, cacheTag } from 'next/cache';
 import { getAllCategories } from '@/lib/db/queries';
 import { ChevronDown, Feather } from 'lucide-react';
@@ -105,7 +106,9 @@ export default async function Header() {
           <div className="flex items-center gap-2 md:hidden shrink-0">
             <SavedStoriesTrigger />
             <SearchTrigger variant="mobile" />
-            <MobileNav categories={categories} />
+            <Suspense fallback={<div className="h-9 w-9 rounded-lg border border-border bg-surface-alt/50" />}>
+              <MobileNav categories={categories} />
+            </Suspense>
           </div>
         </div>
       </header>

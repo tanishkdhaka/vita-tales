@@ -127,6 +127,13 @@ function safeParseJsonArray(json: string | null): string[] {
   }
 }
 
+/**
+ * Safely serializes JSON-LD by escaping '<' as '\u003c' to prevent '</script>' breakouts.
+ */
+export function safeJsonLd(data: object): string {
+  return JSON.stringify(data).replace(/</g, '\\u003c');
+}
+
 function estimateWordCount(html: string): number {
   if (!html) return 0;
   const text = html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();

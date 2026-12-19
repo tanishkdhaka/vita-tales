@@ -52,6 +52,25 @@ export default function AdminShell({ children }: AdminShellProps) {
         </svg>
       ),
     },
+    {
+      name: 'Security & Settings',
+      href: '/admin/settings',
+      icon: (
+        <svg
+          className="w-5 h-5"
+          fill="none"
+          viewBox="0 0 24 24"
+          stroke="currentColor"
+          strokeWidth={1.75}
+        >
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z"
+          />
+        </svg>
+      ),
+    },
   ];
 
   return (
@@ -190,8 +209,11 @@ export default function AdminShell({ children }: AdminShellProps) {
 
               {navItems.map((item) => {
                 const isActive =
-                  pathname === item.href ||
-                  (item.href !== '/admin' && pathname.startsWith(item.href));
+                  item.href === '/admin/articles'
+                    ? pathname === '/admin/articles' ||
+                      (pathname.startsWith('/admin/articles/') &&
+                        !pathname.startsWith('/admin/articles/new'))
+                    : pathname === item.href || pathname.startsWith(`${item.href}/`);
 
                 return (
                   <Link
@@ -242,7 +264,7 @@ export default function AdminShell({ children }: AdminShellProps) {
 
               <div className="text-center">
                 <span className="text-[11px] text-text-muted">
-                  Biography Platform v3
+                  Vita Tales Admin
                 </span>
               </div>
             </div>

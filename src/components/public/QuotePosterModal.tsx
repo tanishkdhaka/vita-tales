@@ -82,6 +82,84 @@ export default function QuotePosterModal({
 
   if (!isOpen || !mounted || typeof document === 'undefined') return null;
 
+  const handleDownloadPng = () => {
+    sound.playClick();
+    try {
+      const width = 1200;
+      const height = 675;
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+
+      const paletteMap: Record<string, { bg1: string; bg2: string; text: string; accent: string }> = {
+        'heritage-brass': { bg1: '#1b3323', bg2: '#080d09', text: '#f7f4ed', accent: '#c5a059' },
+        'crimson-crucible': { bg1: '#4a121a', bg2: '#120406', text: '#fdfcf9', accent: '#e5a9b2' },
+        'midnight-obsidian': { bg1: '#141517', bg2: '#040505', text: '#ffffff', accent: '#fcd34d' },
+        'parchment-folio': { bg1: '#f4efe4', bg2: '#ded2bd', text: '#1c1917', accent: '#1b3323' },
+      };
+      const palette = paletteMap[activeTheme.id] || paletteMap['heritage-brass'];
+
+      const grad = ctx.createLinearGradient(0, 0, width, height);
+      grad.addColorStop(0, palette.bg1);
+      grad.addColorStop(1, palette.bg2);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, width, height);
+
+      // Subtle border inset
+      ctx.strokeStyle = palette.accent;
+      ctx.globalAlpha = 0.35;
+      ctx.lineWidth = 3;
+      ctx.strokeRect(28, 28, width - 56, height - 56);
+      ctx.globalAlpha = 1;
+
+      // Masthead
+      ctx.fillStyle = palette.accent;
+      ctx.font = 'bold 20px Georgia, serif';
+      ctx.fillText('VITA TALES ARCHIVE', 72, 92);
+
+      // Wrap quote text nicely
+      ctx.fillStyle = palette.text;
+      ctx.font = 'italic bold 36px Georgia, serif';
+      const maxWidth = width - 144;
+      const words = `“${quote.slice(0, 320)}”`.split(/\s+/);
+      const lines: string[] = [];
+      let line = '';
+      for (const word of words) {
+        const test = line ? `${line} ${word}` : word;
+        if (ctx.measureText(test).width > maxWidth) {
+          lines.push(line);
+          line = word;
+        } else {
+          line = test;
+        }
+      }
+      if (line) lines.push(line);
+
+      const startY = Math.max(190, (height - lines.slice(0, 7).length * 52) / 2);
+      lines.slice(0, 7).forEach((l, i) => {
+        ctx.fillText(l, 72, startY + i * 52);
+      });
+
+      // Attribution footer
+      ctx.fillStyle = palette.accent;
+      ctx.font = 'bold 18px sans-serif';
+      ctx.fillText('DOCUMENTED IN', 72, height - 96);
+      ctx.fillStyle = palette.text;
+      ctx.font = 'bold 24px sans-serif';
+      ctx.fillText(sourceTitle.slice(0, 68), 72, height - 64);
+
+      const link = document.createElement('a');
+      link.download = `vita-tales-quote-${Date.now()}.png`;
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+      toast.success('Quote poster downloaded as PNG!');
+    } catch {
+      toast.error('Could not generate poster image');
+    }
+  };
+
   const handleCopyCard = async () => {
     sound.playClick();
     setIsExporting(true);
@@ -202,13 +280,13 @@ export default function QuotePosterModal({
                 </span>
               </div>
               <span className={`font-mono text-[10px] ${activeTheme.accent}`}>
-                vitatales.org
+                Vita Tales
               </span>
             </div>
           </div>
 
           {/* Modal Actions */}
-          <div className="flex items-center justify-end gap-2.5 pt-2">
+          <div className="flex flex-wrap items-center justify-end gap-2.5 pt-2">
             <button
               type="button"
               onClick={onClose}
@@ -219,12 +297,21 @@ export default function QuotePosterModal({
 
             <button
               type="button"
+              onClick={handleDownloadPng}
+              className="flex items-center gap-2 rounded-xl border border-border bg-surface-alt hover:bg-surface px-4 py-2.5 text-xs font-bold text-text-primary shadow-2xs transition-all active:scale-98"
+            >
+              <Download className="h-4 w-4 text-brass-600 dark:text-brass-400" />
+              <span>Save PNG Card</span>
+            </button>
+
+            <button
+              type="button"
               onClick={handleCopyCard}
               disabled={isExporting}
               className="flex items-center gap-2 rounded-xl bg-brand-800 hover:bg-brand-900 text-white dark:bg-brass-400 dark:hover:bg-brass-300 dark:text-stone-950 px-4 py-2.5 text-xs font-bold shadow-md transition-all active:scale-98"
             >
               {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
-              <span>{copied ? 'Copied Card!' : 'Copy Formatted Card'}</span>
+              <span>{copied ? 'Copied Text!' : 'Copy Quote Text'}</span>
             </button>
           </div>
         </motion.div>

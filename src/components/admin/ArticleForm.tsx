@@ -17,14 +17,24 @@ interface ArticleFormProps {
 }
 
 const CATEGORY_SUGGESTIONS = [
-  'Entrepreneurs & Visionaries',
-  'Science & Technology',
-  'Politics & World Leaders',
-  'Arts & Literature',
-  'Philosophy & Thought',
-  'History & Civilization',
-  'Exploration & Adventure',
+  'Entrepreneurs and Innovators',
+  'Scientist',
+  'Authors and Literary Figures',
+  'Actors',
+  'Actresses',
+  'Sports',
+  'Politician',
+  'Social Media Influencer',
 ];
+
+function stripUnsafePreviewHtml(raw: string): string {
+  if (!raw) return '';
+  return raw
+    .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
+    .replace(/<(iframe|object|embed|form)\b[\s\S]*?<\/\1>/gi, '')
+    .replace(/\son\w+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+    .replace(/javascript:/gi, '#blocked:');
+}
 
 const IMAGE_POSITION_OPTIONS = [
   { value: 'center', label: 'Center (Default)' },
@@ -82,11 +92,13 @@ export default function ArticleForm({ article, action }: ArticleFormProps) {
 
   // Upload & UI Feedback State
   const [isUploading, setIsUploading] = useState(false);
+  const [isBodyUploading, setIsBodyUploading] = useState(false);
   const [toast, setToast] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [showPreviewModal, setShowPreviewModal] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const bodyFileInputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   // Auto-resize HTML content textarea
@@ -202,6 +214,53 @@ export default function ArticleForm({ article, action }: ArticleFormProps) {
       setIsUploading(false);
       if (fileInputRef.current) {
         fileInputRef.current.value = '';
+      }
+    }
+  };
+
+  // Inline Body Image Upload Handler (inserts archival photo block at cursor)
+  const handleBodyImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setIsBodyUploading(true);
+    setToast(null);
+
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+
+      const res = await fetch('/api/upload', {
+        method: 'POST',
+        body: formData,
+      });
+
+      const data = await res.json();
+      if (!res.ok || data.error) {
+        throw new Error(data.error || 'Failed to upload inline image');
+      }
+
+      const snippet = `\n<div class="editorial-photo-single my-8 mx-auto text-center"><div class="inline-block overflow-hidden rounded-2xl border border-border/80 shadow-md bg-surface-alt/20"><img src="${data.url}" alt="${title || 'Archival portrait'}" loading="lazy" class="max-h-[500px] w-auto max-w-full object-contain mx-auto rounded-2xl block" /></div></div>\n`;
+      const el = textareaRef.current;
+      if (el) {
+        const start = el.selectionStart ?? htmlContent.length;
+        const end = el.selectionEnd ?? htmlContent.length;
+        const updated = htmlContent.slice(0, start) + snippet + htmlContent.slice(end);
+        setHtmlContent(updated);
+      } else {
+        setHtmlContent((prev) => prev + snippet);
+      }
+
+      setToast({ type: 'success', message: 'Photo uploaded and inserted into article body!' });
+    } catch (err: unknown) {
+      setToast({
+        type: 'error',
+        message: err instanceof Error ? err.message : 'Inline photo upload failed',
+      });
+    } finally {
+      setIsBodyUploading(false);
+      if (bodyFileInputRef.current) {
+        bodyFileInputRef.current.value = '';
       }
     }
   };
@@ -540,7 +599,7 @@ export default function ArticleForm({ article, action }: ArticleFormProps) {
 
           {/* HTML Content Editor */}
           <div className="bg-surface rounded-xl border border-border p-6 shadow-xs space-y-3">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
               <div>
                 <label htmlFor="htmlContent" className="block text-sm font-semibold text-text-primary">
                   Article Body (HTML) <span className="text-red-500">*</span>
@@ -549,9 +608,26 @@ export default function ArticleForm({ article, action }: ArticleFormProps) {
                   Write or paste semantic HTML with &lt;h2&gt;, &lt;h3&gt;, &lt;p&gt;, &lt;blockquote&gt;, &lt;figure&gt;. Headings will automatically populate the Table of Contents.
                 </p>
               </div>
-              <span className="text-xs text-text-muted font-mono">
-                {htmlContent.length} chars
-              </span>
+              <div className="flex items-center gap-2.5 shrink-0">
+                <input
+                  type="file"
+                  ref={bodyFileInputRef}
+                  onChange={handleBodyImageUpload}
+                  accept="image/jpeg,image/png,image/webp,image/avif,image/gif"
+                  className="hidden"
+                />
+                <button
+                  type="button"
+                  onClick={() => bodyFileInputRef.current?.click()}
+                  disabled={isBodyUploading}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface-alt px-3 py-1.5 text-xs font-semibold text-text-primary hover:bg-surface transition-colors disabled:opacity-50"
+                >
+                  <span>{isBodyUploading ? 'Uploading...' : '+ Insert Photo'}</span>
+                </button>
+                <span className="text-xs text-text-muted font-mono">
+                  {htmlContent.length} chars
+                </span>
+              </div>
             </div>
 
             <textarea
@@ -942,7 +1018,7 @@ export default function ArticleForm({ article, action }: ArticleFormProps) {
 
               <div
                 className="article-content border-t border-border pt-6"
-                dangerouslySetInnerHTML={{ __html: htmlContent }}
+                dangerouslySetInnerHTML={{ __html: stripUnsafePreviewHtml(htmlContent) }}
               />
             </div>
 
